@@ -223,8 +223,8 @@
         "zoom": {
           "type": "number",
           "minimum": 0.1,
-          "maximum": 4.0,
-          "default": 1.0
+          "maximum": 4,
+          "default": 1
         },
         "autoZoom": {
           "type": "boolean",
@@ -232,7 +232,10 @@
         },
         "defaultMode": {
           "type": "string",
-          "enum": ["edit", "view"],
+          "enum": [
+            "edit",
+            "view"
+          ],
           "default": "view",
           "description": "Modus beim Öffnen des Panels. 'view' = Betriebsmodus (Buttons auslösbar, kein Drag). 'edit' = Bearbeitungsmodus (Elemente verschieben, hinzufügen, löschen)."
         },
@@ -304,6 +307,9 @@
         },
         {
           "$ref": "#/$defs/VirtualCompanionDeckElement"
+        },
+        {
+          "$ref": "#/$defs/ModuleActionElement"
         }
       ]
     },
@@ -589,6 +595,26 @@
                   "default": "left"
                 }
               }
+            },
+            "variable": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
             }
           }
         }
@@ -703,7 +729,14 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "hostId", "deviceId", "surfaceName", "grid", "style"],
+          "required": [
+            "type",
+            "hostId",
+            "deviceId",
+            "surfaceName",
+            "grid",
+            "style"
+          ],
           "properties": {
             "type": {
               "const": "virtualCompanionDeck"
@@ -721,7 +754,10 @@
             "grid": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["cols", "rows"],
+              "required": [
+                "cols",
+                "rows"
+              ],
               "properties": {
                 "cols": {
                   "type": "integer",
@@ -738,7 +774,13 @@
             "style": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["fill", "opacity", "borderRadius", "padding", "gap"],
+              "required": [
+                "fill",
+                "opacity",
+                "borderRadius",
+                "padding",
+                "gap"
+              ],
               "properties": {
                 "fill": {
                   "type": "string"
@@ -766,14 +808,109 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "showBitmap": { "type": "boolean" },
-                "scaleBitmap": { "type": "boolean" },
-                "showText": { "type": "boolean" },
-                "showBgColor": { "type": "boolean" },
-                "borderRadius": { "type": "integer", "minimum": 0 },
-                "fontSize": { "type": "integer", "minimum": 6 },
-                "textAlign": { "type": "string", "enum": ["center", "top", "bottom"] },
-                "emptyButtonColor": { "type": "string" }
+                "showBitmap": {
+                  "type": "boolean"
+                },
+                "scaleBitmap": {
+                  "type": "boolean"
+                },
+                "showText": {
+                  "type": "boolean"
+                },
+                "showBgColor": {
+                  "type": "boolean"
+                },
+                "borderRadius": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "fontSize": {
+                  "type": "integer",
+                  "minimum": 6
+                },
+                "textAlign": {
+                  "type": "string",
+                  "enum": [
+                    "center",
+                    "top",
+                    "bottom"
+                  ]
+                },
+                "emptyButtonColor": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ModuleActionElement": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text",
+            "action"
+          ],
+          "properties": {
+            "type": {
+              "const": "moduleAction"
+            },
+            "text": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string"
+            },
+            "action": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "connectionId",
+                "definitionId",
+                "options"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "connectionId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
               }
             }
           }

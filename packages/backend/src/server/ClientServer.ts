@@ -28,6 +28,8 @@ import {
   VSnapshotMessage,
 } from '@cwp/shared'
 import { PageNameResolver } from './pageNames'
+import { readModuleCatalog, readModuleValue } from './moduleCatalog'
+import { companionRpc, runModuleAction } from './moduleActions'
 import { getLanAddresses } from './netInfo'
 
 export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => void
@@ -56,6 +58,7 @@ const STATIC_MIME_TYPES: Record<string, string> = {
   '.svg':   'image/svg+xml',
   '.ico':   'image/x-icon',
   '.json':  'application/json',
+  '.txt':   'text/plain; charset=utf-8',
   '.woff2': 'font/woff2',
   '.woff':  'font/woff',
 }
@@ -81,6 +84,7 @@ export class ClientServer {
   private staticDir?: string
   // Seitennamen aus der Companion-HTTP-API (TTL-Cache, graceful bei Fehlern)
   private pageNames = new PageNameResolver()
+  private actionHosts = new Set<string>()
 
   constructor(
     port: number,
@@ -214,6 +218,63 @@ export class ClientServer {
             res.writeHead(400, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify({ error: 'Ungültiger Request-Body' }))
           }
+        })
+
+      } else if (req.method === 'POST' && req.url === '/api/module-action') {
+        res.setHeader('Content-Type', 'application/json')
+        // This endpoint is same-origin only; clients reference saved widgets, not arbitrary RPC calls.
+        const origin = req.headers.origin
+        if (origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) {
+          res.writeHead(403); res.end(JSON.stringify({ error: 'Cross-origin action rejected' })); return
+        }
+        if (!req.headers['content-type']?.startsWith('application/json')) {
+          res.writeHead(415); res.end(JSON.stringify({ error: 'JSON required' })); return
+        }
+        let body = '', aborted = false
+        req.on('data', chunk => {
+          if (aborted) return
+          body += chunk
+          if (body.length > 4096) { aborted = true; res.writeHead(413); res.end(); req.destroy() }
+        })
+        req.on('end', () => {
+          if (aborted) return
+          let panelId: unknown, elementId: unknown
+          try { ({ panelId, elementId } = JSON.parse(body)) } catch { res.writeHead(400); res.end(JSON.stringify({ error: 'Invalid request' })); return }
+          const element = this.settings.panels.find(p => p.id === panelId)?.elements.find(e => e.id === elementId)
+          if (element?.type !== 'moduleAction') { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the panel before running actions' })); return }
+          const host = this.settings.hosts.find(h => h.id === element.action.hostId)
+          if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Companion host missing' })); return }
+          const key = host.host + ':' + (host.httpPort ?? 8000)
+          if (this.actionHosts.has(key)) { res.writeHead(409); res.end(JSON.stringify({ error: 'Another action is being dispatched' })); return }
+          this.actionHosts.add(key)
+          void runModuleAction(companionRpc(host.host, host.httpPort ?? 8000), element.action)
+            .then(() => { res.writeHead(202); res.end(JSON.stringify({ accepted: true })) })
+            .catch(error => { console.error('[ModuleAction]', error); res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Action unavailable' })) })
+            .finally(() => this.actionHosts.delete(key))
+        })
+
+      } else if (req.method === 'GET' && ['/api/module-catalog', '/api/module-value'].includes(req.url?.split('?')[0] ?? '')) {
+        const url = new URL(req.url!, 'http://localhost')
+        const host = this.settings.hosts.find(h => h.id === url.searchParams.get('hostId'))
+        const label = url.searchParams.get('label')
+        const name = url.searchParams.get('name')
+        const catalog = url.pathname === '/api/module-catalog'
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Cache-Control', 'no-store')
+        if (!host || (!catalog && (!label || !name || label.length > 256 || name.length > 512))) {
+          res.writeHead(400)
+          res.end(JSON.stringify({ error: 'Invalid module request' }))
+          return
+        }
+        const request = catalog
+          ? readModuleCatalog(host.host, host.httpPort ?? 8000)
+          : readModuleValue(host.host, host.httpPort ?? 8000, label!, name!).then(value => ({ value }))
+        void request.then(result => {
+          res.writeHead(200)
+          res.end(JSON.stringify(result))
+        }).catch(() => {
+          res.writeHead(502)
+          res.end(JSON.stringify({ error: 'Companion module data unavailable' }))
         })
 
       } else if (req.method === 'GET' && req.url?.startsWith('/api/page-names')) {

@@ -12,6 +12,7 @@ import type { AnyElement, CompanionRef } from '@cwp/shared'
 import { compactLayout } from '../../utils/pickerUtils'
 import { CompanionButtonPickerDialog } from './CompanionButtonPickerDialog'
 import { ChannelStripWizard } from './ChannelStripWizard'
+import { ModuleItemPicker } from './ModuleItemPicker'
 import { VirtualCompanionDeckWizard } from './VirtualCompanionDeckWizard'
 
 export interface AddElementMenuProps {
@@ -51,10 +52,12 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   const sessionStatus = useAppStore((s) => s.sessionStatus)
   const menuRef = useRef<HTMLDivElement>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [moduleOpen, setModuleOpen] = useState(false)
   const [wizardOpen, setWizardOpen] = useState(false)
   const [deckWizardOpen, setDeckWizardOpen] = useState(false)
 
   const MENU_ITEMS = [
+    { type: 'moduleItem' as const, label: 'Module item', icon: '◇' },
     { type: 'companionButton' as const,       label: t('addElement.companionButton'), icon: '⊞' },
     { type: 'virtualCompanionDeck' as const,  label: t('addElement.virtualDeck'),     icon: '\u25a6' },
     { type: 'channelStrip' as const,          label: t('addElement.channelStrip'),    icon: '🎚' },
@@ -64,15 +67,16 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
 
   // Schließen bei Klick außerhalb (nur wenn Picker/Wizard nicht offen)
   useEffect(() => {
-    if (pickerOpen || wizardOpen || deckWizardOpen) return
+    if (moduleOpen || pickerOpen || wizardOpen || deckWizardOpen) return
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
-  }, [pickerOpen, wizardOpen, deckWizardOpen, onClose])
+  }, [moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
-  const handleSelect = (type: 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+  const handleSelect = (type: 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+    if (type === 'moduleItem') { setModuleOpen(true); return }
     if (type === 'companionButton') {
       setPickerOpen(true)
       return
@@ -151,6 +155,16 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
           ))}
         </div>
       </div>
+
+      {moduleOpen && <ModuleItemPicker onClose={onClose} onConfirm={(variable, text) => {
+        const id = globalThis.crypto?.randomUUID?.() ?? 'module-' + Date.now() + '-' + Math.random().toString(36).slice(2)
+        addElement(panelId, { id, type: 'label', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 200, h: 40, z: 0, text, variable, style: {} })
+        onClose()
+      }} onAction={(action, text) => {
+        const id = globalThis.crypto?.randomUUID?.() ?? 'action-' + Date.now() + '-' + Math.random().toString(36).slice(2)
+        addElement(panelId, { id, type: 'moduleAction', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 120, h: 64, z: 0, text, action })
+        onClose()
+      }} />}
 
       {pickerOpen && (
         <CompanionButtonPickerDialog

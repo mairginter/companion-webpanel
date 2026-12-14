@@ -1,0 +1,42 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/native-module-controls]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test --workspaces --if-present
+      - name: Start real Companion 5.1.4
+        run: |
+          docker run -d --name companion-integration -p 127.0.0.1:18089:8000 ghcr.io/bitfocus/companion/companion@sha256:ce3de678a3ad21b4d42d64fd02b38555400b3cdc779a6b568393a77baa297557
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:18089/api/connections >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          docker logs companion-integration
+          exit 1
+      - name: Real Companion module integration
+        run: npm run test --workspace=@cwp/backend -- src/server/moduleActions.integration.test.ts
+        env:
+          COMPANION_INTEGRATION_PORT: '18089'
+      - name: Companion logs on failure
+        if: failure()
+        run: docker logs companion-integration || true

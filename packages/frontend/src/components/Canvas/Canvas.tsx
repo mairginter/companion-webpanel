@@ -27,6 +27,7 @@ import { createMagneticSnapModifier } from '../../canvas/snapModifier'
 import { CompanionButtonElement } from '../Elements/CompanionButtonElement'
 import { ShapeElement } from '../Elements/ShapeElement'
 import { LabelElement } from '../Elements/LabelElement'
+import { ModuleActionButton } from '../Elements/ModuleActionButton'
 import { ChannelStripElement } from '../Elements/ChannelStripElement'
 import { VirtualCompanionDeckElement } from '../Elements/VirtualCompanionDeckElement'
 import { EditableElement } from './EditableElement'
@@ -439,7 +440,7 @@ function renderElements(
     return zA - zB
   })
   return sorted.map((el) => {
-    const inner = renderInner(el, mode, sendPress, sendRotate, sendVPress)
+    const inner = renderInner(el, panelId, mode, sendPress, sendRotate, sendVPress)
     if (!inner) return null
     if (mode === 'edit') {
       return (
@@ -454,6 +455,7 @@ function renderElements(
 
 function renderInner(
   el: AnyElement,
+  panelId: string,
   mode: 'view' | 'edit',
   sendPress: CanvasProps['sendPress'],
   sendRotate: CanvasProps['sendRotate'],
@@ -465,6 +467,8 @@ function renderInner(
       return <CompanionButtonElement element={el} mode={mode} sendPress={sendPress} isContained={isContained} />
     case 'shape':
       return <ShapeElement element={el} isContained={isContained} />
+    case 'moduleAction':
+      return <ModuleActionButton element={el} panelId={panelId} mode={mode} />
     case 'label':
       return <LabelElement element={el} isContained={isContained} />
     case 'channelStrip':

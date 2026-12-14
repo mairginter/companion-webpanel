@@ -17,6 +17,7 @@ import { CanvasSettings } from './CanvasSettings'
 import { CompanionButtonProps } from './CompanionButtonProps'
 import { ShapeProps } from './ShapeProps'
 import { LabelProps } from './LabelProps'
+import { ModuleActionProps } from './ModuleActionProps'
 import { ChannelStripProps } from './ChannelStripProps'
 import { VirtualCompanionDeckProps } from './VirtualCompanionDeckProps'
 import { CompanionButtonMultiProps } from './CompanionButtonMultiProps'
@@ -217,6 +218,8 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
             </div>
           </>
         )
+      } else if (singleEl.type === 'moduleAction') {
+        specificContent = <>{specificContent}<div style={{ borderTop: '1px solid #2a3344', paddingTop: 12 }}><ModuleActionProps element={singleEl} panelId={panel!.id} /></div></>
       } else if (singleEl.type === 'label') {
         specificContent = (
           <>
